@@ -1,0 +1,430 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'mecsurin2025@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNum(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function ownsEquipment(equipmentId) {
+      return isAdmin() ||
+        get(/databases/$(database)/documents/equipment/$(equipmentId)).data.ownerId == request.auth.uid;
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'department', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'department', 'position', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isNonEmptyStr(data.displayName, 1, 120) &&
+        isNonEmptyStr(data.department, 1, 120) &&
+        isOptionalStr(data, 'position', 120) &&
+        data.role in ['staff', 'technician', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isNonEmptyStr(data.email, 3, 160) &&
+        isOptionalStr(data, 'phone', 40) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEquipment(data) {
+      return data.keys().hasAll([
+          'assetCode', 'serialNumber', 'name', 'brand', 'model',
+          'category', 'riskLevel', 'department', 'status', 'isPoolDevice',
+          'purchasePrice', 'calibrationIntervalMonths', 'nextCalibrationDate',
+          'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'assetCode', 'serialNumber', 'name', 'brand', 'model',
+          'category', 'riskLevel', 'department', 'status', 'isPoolDevice',
+          'purchaseDate', 'purchasePrice', 'warrantyUntil',
+          'calibrationIntervalMonths', 'lastCalibrationDate', 'nextCalibrationDate',
+          'notes', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        isNonEmptyStr(data.assetCode, 3, 40) &&
+        data.assetCode.matches('^[A-Za-z0-9\\-_\\/]+$') &&
+        isNonEmptyStr(data.serialNumber, 1, 80) &&
+        isNonEmptyStr(data.name, 2, 160) &&
+        isNonEmptyStr(data.brand, 1, 80) &&
+        isNonEmptyStr(data.model, 1, 80) &&
+        data.category in ['life_support', 'monitoring', 'therapy', 'diagnostic', 'laboratory', 'general'] &&
+        data.riskLevel in ['high', 'medium', 'low'] &&
+        isNonEmptyStr(data.department, 2, 120) &&
+        data.status in ['ready', 'borrowed', 'repair', 'calibration', 'retired'] &&
+        data.isPoolDevice is bool &&
+        isOptionalStr(data, 'purchaseDate', 20) &&
+        data.purchasePrice is number && data.purchasePrice >= 0 && data.purchasePrice <= 50000000 &&
+        isOptionalStr(data, 'warrantyUntil', 20) &&
+        data.calibrationIntervalMonths is number && data.calibrationIntervalMonths >= 1 && data.calibrationIntervalMonths <= 60 &&
+        isOptionalStr(data, 'lastCalibrationDate', 20) &&
+        isNonEmptyStr(data.nextCalibrationDate, 8, 20) &&
+        isOptionalStr(data, 'notes', 600) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCalibration(data) {
+      return data.keys().hasAll([
+          'equipmentId', 'assetCode', 'equipmentName', 'department', 'mode',
+          'status', 'performedDate', 'nextDueDate', 'technicianName',
+          'electricalSafetyPass', 'cost', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'equipmentId', 'assetCode', 'equipmentName', 'department', 'mode',
+          'status', 'performedDate', 'nextDueDate', 'technicianName',
+          'referenceDevice', 'electricalSafetyPass', 'standardValue', 'measuredValue',
+          'unit', 'tolerancePercent', 'errorPercent', 'agencyName', 'certificateNo',
+          'poNumber', 'cost', 'notes', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.equipmentId) &&
+        isNonEmptyStr(data.assetCode, 3, 40) &&
+        isNonEmptyStr(data.equipmentName, 2, 160) &&
+        isNonEmptyStr(data.department, 2, 120) &&
+        data.mode in ['inhouse', 'external'] &&
+        data.status in ['planned', 'in_progress', 'awaiting_cert', 'passed', 'failed'] &&
+        isNonEmptyStr(data.performedDate, 8, 20) &&
+        isNonEmptyStr(data.nextDueDate, 8, 20) &&
+        isNonEmptyStr(data.technicianName, 1, 120) &&
+        isOptionalStr(data, 'referenceDevice', 160) &&
+        data.electricalSafetyPass is bool &&
+        isOptionalNum(data, 'standardValue', -100000, 100000) &&
+        isOptionalNum(data, 'measuredValue', -100000, 100000) &&
+        isOptionalStr(data, 'unit', 30) &&
+        isOptionalNum(data, 'tolerancePercent', 0, 100) &&
+        isOptionalNum(data, 'errorPercent', 0, 1000) &&
+        isOptionalStr(data, 'agencyName', 160) &&
+        isOptionalStr(data, 'certificateNo', 80) &&
+        isOptionalStr(data, 'poNumber', 80) &&
+        data.cost is number && data.cost >= 0 && data.cost <= 10000000 &&
+        isOptionalStr(data, 'notes', 600) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBorrow(data) {
+      return data.keys().hasAll([
+          'equipmentId', 'assetCode', 'equipmentName', 'department',
+          'borrowerName', 'borrowDate', 'dueDate', 'returnCondition',
+          'status', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'equipmentId', 'assetCode', 'equipmentName', 'department',
+          'borrowerName', 'borrowerPhone', 'purpose', 'borrowDate', 'dueDate',
+          'returnDate', 'returnCondition', 'status', 'notes',
+          'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.equipmentId) &&
+        isNonEmptyStr(data.assetCode, 3, 40) &&
+        isNonEmptyStr(data.equipmentName, 2, 160) &&
+        isNonEmptyStr(data.department, 2, 120) &&
+        isNonEmptyStr(data.borrowerName, 2, 120) &&
+        isOptionalStr(data, 'borrowerPhone', 40) &&
+        isOptionalStr(data, 'purpose', 300) &&
+        isNonEmptyStr(data.borrowDate, 8, 20) &&
+        isNonEmptyStr(data.dueDate, 8, 20) &&
+        isOptionalStr(data, 'returnDate', 20) &&
+        data.returnCondition in ['none', 'normal', 'damaged'] &&
+        data.status in ['active', 'returned'] &&
+        isOptionalStr(data, 'notes', 400) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRepair(data) {
+      return data.keys().hasAll([
+          'equipmentId', 'assetCode', 'equipmentName', 'department',
+          'reporterName', 'symptom', 'urgency', 'repairType',
+          'status', 'cost', 'reportedDate', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'equipmentId', 'assetCode', 'equipmentName', 'department',
+          'reporterName', 'reporterPhone', 'symptom', 'urgency', 'repairType',
+          'status', 'assignedTo', 'diagnosis', 'partsReplaced', 'cost',
+          'reportedDate', 'completedDate', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.equipmentId) &&
+        isNonEmptyStr(data.assetCode, 3, 40) &&
+        isNonEmptyStr(data.equipmentName, 2, 160) &&
+        isNonEmptyStr(data.department, 2, 120) &&
+        isNonEmptyStr(data.reporterName, 2, 120) &&
+        isOptionalStr(data, 'reporterPhone', 40) &&
+        isNonEmptyStr(data.symptom, 3, 500) &&
+        data.urgency in ['critical', 'urgent', 'normal'] &&
+        data.repairType in ['inhouse', 'vendor'] &&
+        data.status in ['open', 'diagnosing', 'waiting_parts', 'ready_handover', 'closed'] &&
+        isOptionalStr(data, 'assignedTo', 120) &&
+        isOptionalStr(data, 'diagnosis', 500) &&
+        isOptionalStr(data, 'partsReplaced', 300) &&
+        data.cost is number && data.cost >= 0 && data.cost <= 10000000 &&
+        isNonEmptyStr(data.reportedDate, 8, 20) &&
+        isOptionalStr(data, 'completedDate', 20) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'note', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isOptionalStr(data, 'note', 200) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSeedMeta(data) {
+      return data.keys().hasAll(['seededBy', 'version', 'seededAt']) &&
+        data.keys().hasOnly(['seededBy', 'version', 'seededAt']) &&
+        isValidId(data.seededBy) &&
+        data.version is number && data.version >= 1 && data.version <= 100 &&
+        data.seededAt is timestamp;
+    }
+
+    // ---------- Admins ----------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- Users (Public non-PII + Private PII split) ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'staff' || isAdmin());
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'position', 'role', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'position', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivate(incoming()) &&
+          incoming().uid == userId &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) &&
+          isValidUserPrivate(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // ---------- Settings (Seed Sentinel scoped per user) ----------
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isVerified() && (settingId == 'seed_' + request.auth.uid || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(settingId) &&
+        isVerified() &&
+        settingId == 'seed_' + request.auth.uid &&
+        isValidSeedMeta(incoming()) &&
+        incoming().seededBy == request.auth.uid &&
+        incoming().seededAt == request.time;
+      allow update: if isValidId(settingId) &&
+        isAdmin() &&
+        isValidSeedMeta(incoming()) &&
+        incoming().seededAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['version', 'seededBy', 'seededAt']);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // ---------- Equipment Inventory ----------
+    match /equipment/{equipmentId} {
+      allow get: if isValidId(equipmentId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(equipmentId) &&
+        isVerified() &&
+        isValidEquipment(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(equipmentId) &&
+        isVerified() &&
+        isValidEquipment(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || existing().ownerId == request.auth.uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'assetCode', 'serialNumber', 'name', 'brand', 'model', 'category',
+          'riskLevel', 'department', 'status', 'isPoolDevice', 'purchaseDate',
+          'purchasePrice', 'warrantyUntil', 'calibrationIntervalMonths',
+          'lastCalibrationDate', 'nextCalibrationDate', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(equipmentId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // ---------- Calibration & PM Records ----------
+    match /calibrations/{calibrationId} {
+      allow get: if isValidId(calibrationId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(calibrationId) &&
+        isVerified() &&
+        isValidCalibration(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId)) &&
+        ownsEquipment(incoming().equipmentId);
+      allow update: if isValidId(calibrationId) &&
+        isVerified() &&
+        isValidCalibration(incoming()) &&
+        incoming().equipmentId == existing().equipmentId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            !(existing().status in ['passed', 'failed']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'performedDate', 'nextDueDate', 'technicianName',
+              'referenceDevice', 'electricalSafetyPass', 'standardValue',
+              'measuredValue', 'unit', 'tolerancePercent', 'errorPercent',
+              'agencyName', 'certificateNo', 'poNumber', 'cost', 'notes', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(calibrationId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // ---------- Borrow & Loan Records ----------
+    match /borrows/{borrowId} {
+      allow get: if isValidId(borrowId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(borrowId) &&
+        isVerified() &&
+        isValidBorrow(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId)) &&
+        ownsEquipment(incoming().equipmentId);
+      allow update: if isValidId(borrowId) &&
+        isVerified() &&
+        isValidBorrow(incoming()) &&
+        incoming().equipmentId == existing().equipmentId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'returned' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'returnDate', 'returnCondition', 'notes', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(borrowId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // ---------- Repair & Corrective Maintenance Tickets ----------
+    match /repairs/{repairId} {
+      allow get: if isValidId(repairId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isVerified() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(repairId) &&
+        isVerified() &&
+        isValidRepair(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId)) &&
+        ownsEquipment(incoming().equipmentId);
+      allow update: if isValidId(repairId) &&
+        isVerified() &&
+        isValidRepair(incoming()) &&
+        incoming().equipmentId == existing().equipmentId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'closed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'repairType', 'assignedTo', 'diagnosis',
+              'partsReplaced', 'cost', 'completedDate', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(repairId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+  }
+}

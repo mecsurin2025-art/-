@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "ศูนย์เครื่องมือแพทย์ โรงพยาบาลสุรินทร์",
+  "description": "ระบบบริหารจัดการทะเบียนเครื่องมือแพทย์ การสอบเทียบและบำรุงรักษาเชิงป้องกัน (ภายในและภายนอก) ระบบยืม-คืน และระบบแจ้งซ่อม สำหรับโรงพยาบาลสุรินทร์",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

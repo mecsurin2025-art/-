@@ -1,0 +1,585 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "รายชื่อผู้ดูแลระบบศูนย์เครื่องมือแพทย์ โรงพยาบาลสุรินทร์",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "ข้อมูลสาธารณะของบุคลากรโรงพยาบาลสุรินทร์ (ไม่เก็บข้อมูลส่วนบุคคล PII)",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "position": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["staff", "technician", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "department", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "ข้อมูลส่วนบุคคล PII ที่แยกเก็บเพื่อความปลอดภัย",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Equipment": {
+      "title": "Equipment",
+      "description": "ทะเบียนครุภัณฑ์และเครื่องมือแพทย์ โรงพยาบาลสุรินทร์",
+      "type": "object",
+      "properties": {
+        "assetCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9\\-_\\/]+$"
+        },
+        "serialNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["life_support", "monitoring", "therapy", "diagnostic", "laboratory", "general"]
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ready", "borrowed", "repair", "calibration", "retired"]
+        },
+        "isPoolDevice": {
+          "type": "boolean"
+        },
+        "purchaseDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "purchasePrice": {
+          "type": "number"
+        },
+        "warrantyUntil": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "calibrationIntervalMonths": {
+          "type": "number"
+        },
+        "lastCalibrationDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "nextCalibrationDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "assetCode",
+        "serialNumber",
+        "name",
+        "brand",
+        "model",
+        "category",
+        "riskLevel",
+        "department",
+        "status",
+        "isPoolDevice",
+        "purchasePrice",
+        "calibrationIntervalMonths",
+        "nextCalibrationDate",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalibrationRecord": {
+      "title": "CalibrationRecord",
+      "description": "บันทึกการสอบเทียบและบำรุงรักษาเชิงป้องกัน ทั้งแบบภายในและภายนอก",
+      "type": "object",
+      "properties": {
+        "equipmentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "equipmentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["inhouse", "external"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planned", "in_progress", "awaiting_cert", "passed", "failed"]
+        },
+        "performedDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "nextDueDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "technicianName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "referenceDevice": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "electricalSafetyPass": {
+          "type": "boolean"
+        },
+        "standardValue": {
+          "type": "number"
+        },
+        "measuredValue": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "tolerancePercent": {
+          "type": "number"
+        },
+        "errorPercent": {
+          "type": "number"
+        },
+        "agencyName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "certificateNo": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "poNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "cost": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "equipmentId",
+        "assetCode",
+        "equipmentName",
+        "department",
+        "mode",
+        "status",
+        "performedDate",
+        "nextDueDate",
+        "technicianName",
+        "electricalSafetyPass",
+        "cost",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BorrowRecord": {
+      "title": "BorrowRecord",
+      "description": "ประวัติการยืม-คืนเครื่องมือแพทย์ส่วนกลาง",
+      "type": "object",
+      "properties": {
+        "equipmentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "equipmentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "borrowerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "borrowerPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "purpose": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "borrowDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "returnDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "returnCondition": {
+          "type": "string",
+          "enum": ["none", "normal", "damaged"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "returned"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "equipmentId",
+        "assetCode",
+        "equipmentName",
+        "department",
+        "borrowerName",
+        "borrowDate",
+        "dueDate",
+        "returnCondition",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RepairTicket": {
+      "title": "RepairTicket",
+      "description": "ใบแจ้งซ่อมและติดตามงานบำรุงรักษาแก้ไข",
+      "type": "object",
+      "properties": {
+        "equipmentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "equipmentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "reporterPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "symptom": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["critical", "urgent", "normal"]
+        },
+        "repairType": {
+          "type": "string",
+          "enum": ["inhouse", "vendor"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "diagnosing", "waiting_parts", "ready_handover", "closed"]
+        },
+        "assignedTo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "diagnosis": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "partsReplaced": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "cost": {
+          "type": "number"
+        },
+        "reportedDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "completedDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "equipmentId",
+        "assetCode",
+        "equipmentName",
+        "department",
+        "reporterName",
+        "symptom",
+        "urgency",
+        "repairType",
+        "status",
+        "cost",
+        "reportedDate",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SeedMeta": {
+      "title": "SeedMeta",
+      "description": "ตัวบันทึกสถานะการโหลดข้อมูลเริ่มต้นเพื่อป้องกันการสร้างซ้ำ",
+      "type": "object",
+      "properties": {
+        "seededBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "number"
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seededBy", "version", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "ผู้ดูแลระบบศูนย์เครื่องมือแพทย์"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "ข้อมูลโปรไฟล์บุคลากรแบบไม่รวม PII"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "ข้อมูลส่วนบุคคล PII ที่เข้าถึงได้เฉพาะเจ้าของหรือผู้ดูแลระบบ"
+    },
+    "/equipment/{equipmentId}": {
+      "schema": { "$ref": "#/entities/Equipment" },
+      "description": "ทะเบียนเครื่องมือแพทย์"
+    },
+    "/calibrations/{calibrationId}": {
+      "schema": { "$ref": "#/entities/CalibrationRecord" },
+      "description": "ประวัติสอบเทียบภายในและภายนอก"
+    },
+    "/borrows/{borrowId}": {
+      "schema": { "$ref": "#/entities/BorrowRecord" },
+      "description": "ประวัติยืม-คืนเครื่องมือส่วนกลาง"
+    },
+    "/repairs/{repairId}": {
+      "schema": { "$ref": "#/entities/RepairTicket" },
+      "description": "ใบแจ้งซ่อมและติดตามสถานะการซ่อม"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SeedMeta" },
+      "description": "การตั้งค่าระบบและสถานะการนำเข้าข้อมูลตัวอย่าง"
+    }
+  }
+}
